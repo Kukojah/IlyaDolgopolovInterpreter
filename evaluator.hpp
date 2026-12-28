@@ -1,11 +1,4 @@
-#pragma once
-
 #include "parser.hpp"
-#include <map>
-#include <memory>
-#include <stdexcept>
-#include <string>
-#include <vector>
 
 class Evaluator
 {
@@ -18,13 +11,11 @@ public:
 private:
     static inline std::map<std::string, int> vars;
 
-    // Выполнение команд
     static void Execute(const EmptyLine&);
     static void Execute(const CommandError& err);
     static void Execute(const Assignment& assign);
     static void Execute(const Exp& exp);
-
-    // Вычисление узлов AST
+    
     static int EvalExp(const Exp& exp);
     static int EvalNode(int value);
     static int EvalNode(const std::string& varName);

@@ -1,4 +1,4 @@
-#include "config.cpp"
+#include "config.hpp"
 
 class Lexer
 {

@@ -1,5 +1,20 @@
 #include "parser.hpp"
 
+bool Parser::IsOverflow(std::string sNum)
+{
+    size_t num = 0, digit = 0;
+    for (size_t i = 0; i < sNum.size(); i++)
+    {
+        digit = CHAR_NUM_MAP.at(sNum[i]);
+        if (num > MAX_INT / 10 || (num == MAX_INT / 10 && digit > MAX_INT % 10))
+        {
+            return true;
+        }
+        num = num * 10 + digit;
+    }
+    return false;
+};
+
 Command Parser::ParseCommand(CommandTokens& lineTokens)
 {
     if (lineTokens.size() < 1)
@@ -13,14 +28,14 @@ Command Parser::ParseCommand(CommandTokens& lineTokens)
         {
             CommandError commandError;
             commandError.errorPos = std::stoi(lineTokens[i].second);
-            commandError.errorMessage = "lexical issue in the line";
+            commandError.errorMessage = BAD_TOKEN_ERR;
             return commandError;
         }
 
-    if (lineTokens.size() >= 3)
+    if (lineTokens.size() >= MIN_ASGN_SIZE)
         if (lineTokens[0].first == TokenType::Variable && lineTokens[1].first == TokenType::Assign)
         {
-            CommandTokens expTokens(lineTokens.begin() + 2, lineTokens.end());
+            CommandTokens expTokens(lineTokens.begin() + MIN_ASGN_SIZE - 1, lineTokens.end());
             Assignment assignment;
             assignment.assignedTo = lineTokens[0].second;
             try
@@ -31,8 +46,8 @@ Command Parser::ParseCommand(CommandTokens& lineTokens)
             catch (std::runtime_error& e)
             {
                 CommandError commandError;
-                commandError.errorPos = 3;
-                commandError.errorMessage = "expression in assignation written incorrectly";
+                commandError.errorPos = MIN_ASGN_SIZE;
+                commandError.errorMessage = BAD_ASGN_ERR;
                 return commandError;
             }
             }
@@ -45,7 +60,7 @@ Command Parser::ParseCommand(CommandTokens& lineTokens)
     {
         CommandError commandError;
         commandError.errorPos = 0;
-        commandError.errorMessage = "expression written incorrectly";
+        commandError.errorMessage = BAD_EXPR_ERR;
         return commandError;
     }
 };
@@ -57,7 +72,7 @@ Exp Parser::ParseExpression(const CommandTokens& tokens)
 
     if (pos < tokens.size())
     {
-        throw std::runtime_error("Unexpected token at index " + std::to_string(pos));
+        throw std::runtime_error(UNEXP_TKN_ERR + std::to_string(pos));
     }
 
     return result;
@@ -69,7 +84,7 @@ Exp Parser::ParseAddSub(const CommandTokens& tokens, size_t& pos)
 
     while (pos < tokens.size() &&
            tokens[pos].first == TokenType::Operator &&
-           (tokens[pos].second == "+" || tokens[pos].second == "-"))
+           (tokens[pos].second == std::to_string(ADD_CHAR) || tokens[pos].second == std::to_string(SUB_CHAR)))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -91,7 +106,7 @@ Exp Parser::ParseMulDiv(const CommandTokens& tokens, size_t& pos)
 
     while (pos < tokens.size() &&
            tokens[pos].first == TokenType::Operator &&
-           (tokens[pos].second == "*" || tokens[pos].second == "/"))
+           (tokens[pos].second == std::to_string(MUL_CHAR) || tokens[pos].second == std::to_string(DIV_CHAR)))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -111,7 +126,7 @@ Exp Parser::ParseUnary(const CommandTokens& tokens, size_t& pos)
 {
     if (pos < tokens.size() &&
         tokens[pos].first == TokenType::Operator &&
-        (tokens[pos].second == "+" || tokens[pos].second == "-"))
+        (tokens[pos].second == std::to_string(ADD_CHAR) || tokens[pos].second == std::to_string(SUB_CHAR)))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -132,14 +147,17 @@ Exp Parser::ParseParen(const CommandTokens& tokens, size_t& pos)
 {
     if (pos >= tokens.size())
     {
-        throw std::runtime_error("Unexpected end of expression");
+        throw std::runtime_error(UNEXP_EXPR_END_ERR);
     }
 
-    const auto& [type, value] = tokens[pos];
+    const TokenType& type = tokens[pos].first;
+    const std::string& value = tokens[pos].second;
 
     if (type == TokenType::Number)
     {
         pos++;
+        if (IsOverflow(value)) throw std::runtime_error(INT_OVERFLOW_ERR);
+        
         return std::stoi(value);
     }
 
@@ -151,17 +169,17 @@ Exp Parser::ParseParen(const CommandTokens& tokens, size_t& pos)
 
     if (type == TokenType::LParen)
     {
-        pos++; // пропускаем '('
+        pos++;
         Exp inner = ParseAddSub(tokens, pos);
 
         if (pos >= tokens.size() || tokens[pos].first != TokenType::RParen)
         {
-            throw std::runtime_error("Expected ')' at index " + std::to_string(pos));
+            throw std::runtime_error(LOST_PAR_ERR + std::to_string(pos));
         }
 
-        pos++; // пропускаем ')'
+        pos++;
         return inner;
     }
 
-    throw std::runtime_error("Unexpected token '" + value + "' at index " + std::to_string(pos));
+    throw std::runtime_error(UNEXP_TKN_ERR + std::to_string(pos));
 }

@@ -8,7 +8,7 @@ CommandTokens Lexer::CheckTokens(std::string line)
 
     while (i < line.size())
     {
-        token = "";
+        token = EMPTY;
 
         while (i < line.size() && INTER_CHARS.count(line[i]))
         {
@@ -38,13 +38,13 @@ CommandTokens Lexer::CheckTokens(std::string line)
                 token = line[i];
                 switch (line[i])
                 {
-                    case '=':
+                    case EQ_CHAR:
                         lineTokens.push_back({TokenType::Assign, token});
                         break;
-                    case '(':
+                    case L_PAR_CHAR:
                         lineTokens.push_back({TokenType::LParen, token});
                         break;
-                    case ')':
+                    case R_PAR_CHAR:
                         lineTokens.push_back({TokenType::RParen, token});
                         break;
                     default:

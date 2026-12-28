@@ -1,4 +1,4 @@
---- config.cpp ---
+--- config.hpp ---
 #include <iostream>
 #include <initializer_list>
 #include <string>
@@ -10,6 +10,7 @@
 #include <variant>
 #include <memory>
 #include <algorithm>
+#include <limits>
 
 enum class TokenType
 {
@@ -27,6 +28,19 @@ const std::set<char> NUM_CHARS = {
     '5', '6', '7', '8', '9'    
 };
 
+const std::map<char, size_t> CHAR_NUM_MAP = {
+    { '0', 0 },
+    { '1', 1 },
+    { '2', 2 },
+    { '3', 3 },
+    { '4', 4 },
+    { '5', 5 },
+    { '6', 6 },
+    { '7', 7 },
+    { '8', 8 },
+    { '9', 9 }    
+};
+
 const std::set<char> ENG_CHARS = {
     'A','B','C','D','E','F','G','H','I','J','K','L','M',
     'N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
@@ -34,8 +48,19 @@ const std::set<char> ENG_CHARS = {
     'n','o','p','q','r','s','t','u','v','w','x','y','z'
 };
 
+const char ADD_CHAR = '+';
+const char SUB_CHAR = '-';
+const char MUL_CHAR = '*';
+const char DIV_CHAR = '/';
+const char EQ_CHAR = '=';
+const char L_PAR_CHAR = '(';
+const char R_PAR_CHAR = ')';
+const char N_LINE_CHAR = '\n';
+const char COLON_CHAR = ':';
+const char SEMICOLON_CHAR = ';';
+
 const std::set<char> MATH_CHARS = {
-    '+', '-', '/', '*', '=', '(', ')'
+    ADD_CHAR, SUB_CHAR, MUL_CHAR, DIV_CHAR, EQ_CHAR, L_PAR_CHAR, R_PAR_CHAR
 };
 
 const std::set<char> INTER_CHARS = {
@@ -73,8 +98,31 @@ struct CommandError {
 using Command = std::variant<Exp, Assignment, EmptyLine, CommandError>;
 
 using CommandTokens = std::vector<std::pair<TokenType, std::string>>;
+
+const std::string EMPTY = "";
+
+const std::string BAD_TOKEN_ERR = "lexical issue in the line";
+const std::string BAD_ASGN_ERR = "expression in assignation written incorrectly";
+const std::string BAD_EXPR_ERR = "expression written incorrectly";
+const std::string UNEXP_TKN_ERR = "Unexpected token at index ";
+const std::string UNEXP_EXPR_END_ERR = "Unexpected end of expression";
+const std::string LOST_PAR_ERR = "Expected ')' at index ";
+const std::string LINE_ERR = "Error at line ";
+const std::string SYNTAX_ERR = "syntax error in pos ";
+const std::string MISS_VAR_ERR = "use of undeclared variable: ";
+const std::string NULL_UN_EXPR_ERR = "null unary expression node";
+const std::string UNKNW_UN_OPR_ERR = "unknown unary operator: ";
+const std::string NULL_BIN_EXPR_ERR = "null binary expression node";
+const std::string DIV_BY_ZERO_ERR = "division by zero";
+const std::string UNKNW_BIN_EXPR_ERR = "unknown binary operator: ";
+const std::string INT_OVERFLOW_ERR = "One of the numbers exceeds maximum int size";
+
+const size_t NULL_FILE_CODE = 2;
+const size_t MIN_ASGN_SIZE = 3;
+const size_t MAX_INT = std::numeric_limits<int>::max();
+
 --- lexer.hpp ---
-#include "config.cpp"
+#include "config.hpp"
 
 class Lexer
 {
@@ -95,7 +143,7 @@ CommandTokens Lexer::CheckTokens(std::string line)
 
     while (i < line.size())
     {
-        token = "";
+        token = EMPTY;
 
         while (i < line.size() && INTER_CHARS.count(line[i]))
         {
@@ -125,13 +173,13 @@ CommandTokens Lexer::CheckTokens(std::string line)
                 token = line[i];
                 switch (line[i])
                 {
-                    case '=':
+                    case EQ_CHAR:
                         lineTokens.push_back({TokenType::Assign, token});
                         break;
-                    case '(':
+                    case L_PAR_CHAR:
                         lineTokens.push_back({TokenType::LParen, token});
                         break;
-                    case ')':
+                    case R_PAR_CHAR:
                         lineTokens.push_back({TokenType::RParen, token});
                         break;
                     default:
@@ -165,10 +213,26 @@ class Parser
         static Exp ParseMulDiv(const CommandTokens& tokens, size_t& pos);
         static Exp ParseUnary(const CommandTokens& tokens, size_t& pos);
         static Exp ParseParen(const CommandTokens& tokens, size_t& pos);
+        static bool IsOverflow(std::string sNum);
     };
 
 --- parser.cpp ---
 #include "parser.hpp"
+
+bool Parser::IsOverflow(std::string sNum)
+{
+    size_t num = 0, digit = 0;
+    for (size_t i = 0; i < sNum.size(); i++)
+    {
+        digit = CHAR_NUM_MAP.at(sNum[i]);
+        if (num > MAX_INT / 10 || (num == MAX_INT / 10 && digit > MAX_INT % 10))
+        {
+            return true;
+        }
+        num = num * 10 + digit;
+    }
+    return false;
+};
 
 Command Parser::ParseCommand(CommandTokens& lineTokens)
 {
@@ -183,14 +247,14 @@ Command Parser::ParseCommand(CommandTokens& lineTokens)
         {
             CommandError commandError;
             commandError.errorPos = std::stoi(lineTokens[i].second);
-            commandError.errorMessage = "lexical issue in the line";
+            commandError.errorMessage = BAD_TOKEN_ERR;
             return commandError;
         }
 
-    if (lineTokens.size() >= 3)
+    if (lineTokens.size() >= MIN_ASGN_SIZE)
         if (lineTokens[0].first == TokenType::Variable && lineTokens[1].first == TokenType::Assign)
         {
-            CommandTokens expTokens(lineTokens.begin() + 2, lineTokens.end());
+            CommandTokens expTokens(lineTokens.begin() + MIN_ASGN_SIZE - 1, lineTokens.end());
             Assignment assignment;
             assignment.assignedTo = lineTokens[0].second;
             try
@@ -201,8 +265,8 @@ Command Parser::ParseCommand(CommandTokens& lineTokens)
             catch (std::runtime_error& e)
             {
                 CommandError commandError;
-                commandError.errorPos = 3;
-                commandError.errorMessage = "expression in assignation written incorrectly";
+                commandError.errorPos = MIN_ASGN_SIZE;
+                commandError.errorMessage = BAD_ASGN_ERR;
                 return commandError;
             }
             }
@@ -215,7 +279,7 @@ Command Parser::ParseCommand(CommandTokens& lineTokens)
     {
         CommandError commandError;
         commandError.errorPos = 0;
-        commandError.errorMessage = "expression written incorrectly";
+        commandError.errorMessage = BAD_EXPR_ERR;
         return commandError;
     }
 };
@@ -227,7 +291,7 @@ Exp Parser::ParseExpression(const CommandTokens& tokens)
 
     if (pos < tokens.size())
     {
-        throw std::runtime_error("Unexpected token at index " + std::to_string(pos));
+        throw std::runtime_error(UNEXP_TKN_ERR + std::to_string(pos));
     }
 
     return result;
@@ -239,7 +303,7 @@ Exp Parser::ParseAddSub(const CommandTokens& tokens, size_t& pos)
 
     while (pos < tokens.size() &&
            tokens[pos].first == TokenType::Operator &&
-           (tokens[pos].second == "+" || tokens[pos].second == "-"))
+           (tokens[pos].second == std::to_string(ADD_CHAR) || tokens[pos].second == std::to_string(SUB_CHAR)))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -261,7 +325,7 @@ Exp Parser::ParseMulDiv(const CommandTokens& tokens, size_t& pos)
 
     while (pos < tokens.size() &&
            tokens[pos].first == TokenType::Operator &&
-           (tokens[pos].second == "*" || tokens[pos].second == "/"))
+           (tokens[pos].second == std::to_string(MUL_CHAR) || tokens[pos].second == std::to_string(DIV_CHAR)))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -281,7 +345,7 @@ Exp Parser::ParseUnary(const CommandTokens& tokens, size_t& pos)
 {
     if (pos < tokens.size() &&
         tokens[pos].first == TokenType::Operator &&
-        (tokens[pos].second == "+" || tokens[pos].second == "-"))
+        (tokens[pos].second == std::to_string(ADD_CHAR) || tokens[pos].second == std::to_string(SUB_CHAR)))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -302,14 +366,17 @@ Exp Parser::ParseParen(const CommandTokens& tokens, size_t& pos)
 {
     if (pos >= tokens.size())
     {
-        throw std::runtime_error("Unexpected end of expression");
+        throw std::runtime_error(UNEXP_EXPR_END_ERR);
     }
 
-    const auto& [type, value] = tokens[pos];
+    const TokenType& type = tokens[pos].first;
+    const std::string& value = tokens[pos].second;
 
     if (type == TokenType::Number)
     {
         pos++;
+        if (IsOverflow(value)) throw std::runtime_error(INT_OVERFLOW_ERR);
+        
         return std::stoi(value);
     }
 
@@ -321,29 +388,22 @@ Exp Parser::ParseParen(const CommandTokens& tokens, size_t& pos)
 
     if (type == TokenType::LParen)
     {
-        pos++; // пропускаем '('
+        pos++;
         Exp inner = ParseAddSub(tokens, pos);
 
         if (pos >= tokens.size() || tokens[pos].first != TokenType::RParen)
         {
-            throw std::runtime_error("Expected ')' at index " + std::to_string(pos));
+            throw std::runtime_error(LOST_PAR_ERR + std::to_string(pos));
         }
 
-        pos++; // пропускаем ')'
+        pos++;
         return inner;
     }
 
-    throw std::runtime_error("Unexpected token '" + value + "' at index " + std::to_string(pos));
+    throw std::runtime_error(UNEXP_TKN_ERR + std::to_string(pos));
 }
 --- evaluator.hpp ---
-#pragma once
-
 #include "parser.hpp"
-#include <map>
-#include <memory>
-#include <stdexcept>
-#include <string>
-#include <vector>
 
 class Evaluator
 {
@@ -356,13 +416,11 @@ public:
 private:
     static inline std::map<std::string, int> vars;
 
-    // Выполнение команд
     static void Execute(const EmptyLine&);
     static void Execute(const CommandError& err);
     static void Execute(const Assignment& assign);
     static void Execute(const Exp& exp);
-
-    // Вычисление узлов AST
+    
     static int EvalExp(const Exp& exp);
     static int EvalNode(int value);
     static int EvalNode(const std::string& varName);
@@ -383,17 +441,15 @@ void Evaluator::RunProgram(const std::vector<Command>& commands)
     {
         try
         {
-            std::visit([](const auto& cmd) { Execute(cmd); }, commands[i]);
+            std::visit([]<typename T>(const T& cmd) { Execute(cmd); }, commands[i]);
         }
         catch (const std::runtime_error& e)
         {
-            std::cerr << "Error at line " << (i + 1) << ": " << e.what() << '\n';
+            std::cerr << LINE_ERR << (i + 1) << COLON_CHAR << e.what() << N_LINE_CHAR;
             return;
         }
     }
 }
-
-// --- Выполнение команд ---
 
 void Evaluator::Execute(const EmptyLine&)
 {
@@ -402,7 +458,7 @@ void Evaluator::Execute(const EmptyLine&)
 void Evaluator::Execute(const CommandError& err)
 {
     throw std::runtime_error(
-        "syntax error (pos " + std::to_string(err.errorPos) + "): " + err.errorMessage
+        SYNTAX_ERR + std::to_string(err.errorPos) + R_PAR_CHAR + COLON_CHAR + err.errorMessage
     );
 }
 
@@ -413,14 +469,12 @@ void Evaluator::Execute(const Assignment& assign)
 
 void Evaluator::Execute(const Exp& exp)
 {
-    std::cout << EvalExp(exp) << '\n';
+    std::cout << EvalExp(exp) << N_LINE_CHAR;
 }
-
-// --- Вычисление выражений ---
 
 int Evaluator::EvalExp(const Exp& exp)
 {
-    return std::visit([](const auto& node) -> int { return EvalNode(node); }, exp);
+    return std::visit([]<typename T>(const T& node) -> int { return EvalNode(node); }, exp);
 }
 
 int Evaluator::EvalNode(int value)
@@ -433,7 +487,7 @@ int Evaluator::EvalNode(const std::string& varName)
     auto it = vars.find(varName);
     if (it == vars.end())
     {
-        throw std::runtime_error("use of undeclared variable '" + varName + "'");
+        throw std::runtime_error(MISS_VAR_ERR + varName);
     }
     return it->second;
 }
@@ -442,55 +496,55 @@ int Evaluator::EvalNode(const std::shared_ptr<UnExpression>& unExpr)
 {
     if (!unExpr)
     {
-        throw std::runtime_error("null unary expression node");
+        throw std::runtime_error(NULL_UN_EXPR_ERR);
     }
 
     int val = EvalExp(unExpr->expression);
 
-    if (unExpr->theOperator == "+")
+    if (unExpr->theOperator == std::to_string(ADD_CHAR))
     {
         return val;
     }
-    if (unExpr->theOperator == "-")
+    if (unExpr->theOperator == std::to_string(SUB_CHAR))
     {
         return -val;
     }
 
-    throw std::runtime_error("unknown unary operator '" + unExpr->theOperator + "'");
+    throw std::runtime_error(UNKNW_UN_OPR_ERR + unExpr->theOperator);
 }
 
 int Evaluator::EvalNode(const std::shared_ptr<Expression>& binExpr)
 {
     if (!binExpr)
     {
-        throw std::runtime_error("null binary expression node");
+        throw std::runtime_error(NULL_BIN_EXPR_ERR);
     }
 
     int left = EvalExp(binExpr->expressions.first);
     int right = EvalExp(binExpr->expressions.second);
 
-    if (binExpr->theOperator == "+")
+    if (binExpr->theOperator == std::to_string(ADD_CHAR))
     {
         return left + right;
     }
-    if (binExpr->theOperator == "-")
+    if (binExpr->theOperator == std::to_string(SUB_CHAR))
     {
         return left - right;
     }
-    if (binExpr->theOperator == "*")
+    if (binExpr->theOperator == std::to_string(MUL_CHAR))
     {
         return left * right;
     }
-    if (binExpr->theOperator == "/")
+    if (binExpr->theOperator == std::to_string(DIV_CHAR))
     {
         if (right == 0)
         {
-            throw std::runtime_error("division by zero");
+            throw std::runtime_error(DIV_BY_ZERO_ERR);
         }
         return left / right;
     }
 
-    throw std::runtime_error("unknown binary operator '" + binExpr->theOperator + "'");
+    throw std::runtime_error(UNKNW_BIN_EXPR_ERR + binExpr->theOperator);
 }
 
 --- application.hpp ---
@@ -514,17 +568,19 @@ int Application::run(std::string filePath)
     CommandTokens lineTokens;
     std::ifstream inputFile(filePath);
 
-    if (!inputFile.is_open()) return 2;
+    if (!inputFile.is_open()) return NULL_FILE_CODE;
     
-    while (std::getline(inputFile, line, ';'))
+    while (std::getline(inputFile, line, SEMICOLON_CHAR))
     {
         lineTokens = Lexer::CheckTokens(line);
         commands.push_back(Parser::ParseCommand(lineTokens));    
     }
     Evaluator::RunProgram(commands);
+    commands.clear();
     inputFile.close();
     return 0;
 };
+
 --- main.cpp ---
 #include "application.hpp"
 
