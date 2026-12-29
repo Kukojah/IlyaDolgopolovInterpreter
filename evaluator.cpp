@@ -70,11 +70,11 @@ int Evaluator::EvalNode(const std::shared_ptr<UnExpression>& unExpr)
 
     int val = EvalExp(unExpr->expression);
 
-    if (unExpr->theOperator == std::to_string(ADD_CHAR))
+    if (unExpr->theOperator[0] == ADD_CHAR)
     {
         return val;
     }
-    if (unExpr->theOperator == std::to_string(SUB_CHAR))
+    if (unExpr->theOperator[0] == SUB_CHAR)
     {
         return -val;
     }
@@ -92,19 +92,19 @@ int Evaluator::EvalNode(const std::shared_ptr<Expression>& binExpr)
     int left = EvalExp(binExpr->expressions.first);
     int right = EvalExp(binExpr->expressions.second);
 
-    if (binExpr->theOperator == std::to_string(ADD_CHAR))
+    if (binExpr->theOperator[0] == ADD_CHAR)
     {
         return left + right;
     }
-    if (binExpr->theOperator == std::to_string(SUB_CHAR))
+    if (binExpr->theOperator[0] == SUB_CHAR)
     {
         return left - right;
     }
-    if (binExpr->theOperator == std::to_string(MUL_CHAR))
+    if (binExpr->theOperator[0] == MUL_CHAR)
     {
         return left * right;
     }
-    if (binExpr->theOperator == std::to_string(DIV_CHAR))
+    if (binExpr->theOperator[0] == DIV_CHAR)
     {
         if (right == 0)
         {

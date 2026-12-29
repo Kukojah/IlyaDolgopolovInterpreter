@@ -84,7 +84,7 @@ Exp Parser::ParseAddSub(const CommandTokens& tokens, size_t& pos)
 
     while (pos < tokens.size() &&
            tokens[pos].first == TokenType::Operator &&
-           (tokens[pos].second == std::to_string(ADD_CHAR) || tokens[pos].second == std::to_string(SUB_CHAR)))
+           (tokens[pos].second[0] == ADD_CHAR || tokens[pos].second[0] == SUB_CHAR))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -106,7 +106,7 @@ Exp Parser::ParseMulDiv(const CommandTokens& tokens, size_t& pos)
 
     while (pos < tokens.size() &&
            tokens[pos].first == TokenType::Operator &&
-           (tokens[pos].second == std::to_string(MUL_CHAR) || tokens[pos].second == std::to_string(DIV_CHAR)))
+           (tokens[pos].second[0] == MUL_CHAR || tokens[pos].second[0] == DIV_CHAR))
     {
         std::string op = tokens[pos].second;
         pos++;
@@ -126,7 +126,7 @@ Exp Parser::ParseUnary(const CommandTokens& tokens, size_t& pos)
 {
     if (pos < tokens.size() &&
         tokens[pos].first == TokenType::Operator &&
-        (tokens[pos].second == std::to_string(ADD_CHAR) || tokens[pos].second == std::to_string(SUB_CHAR)))
+        (tokens[pos].second[0] == ADD_CHAR || tokens[pos].second[0] == SUB_CHAR))
     {
         std::string op = tokens[pos].second;
         pos++;
